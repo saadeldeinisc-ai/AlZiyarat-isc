@@ -468,10 +468,14 @@
         <div class="dd-wrap">
           <button class="btn btn-soft" onclick="toggleDropdown('adminSettingsDD', event)">⚙️ الإعدادات ▾</button>
           <div class="dd-menu" id="adminSettingsDD" onclick="event.stopPropagation()">
-            <div style="font-size:11.5px;font-weight:800;color:#64748b;margin-bottom:5px;">اسم المستودع واللوغو:</div>
+            <div style="font-size:11.5px;font-weight:800;color:#64748b;margin-bottom:5px;">اسم المستودع ورقم الهاتف واللوغو:</div>
             <div style="display:flex;gap:5px;margin-bottom:6px;" data-perm="manage_settings">
               <input id="editWhName" class="input" style="flex:1;padding:5px 8px;font-size:12px;" placeholder="اسم المستودع...">
               <button class="btn btn-green" style="padding:5px 9px;font-size:11.5px;" onclick="saveWhName()">حفظ</button>
+            </div>
+            <div style="display:flex;gap:5px;margin-bottom:6px;" data-perm="manage_settings">
+              <input id="editWhPhone" class="input" dir="ltr" style="flex:1;padding:5px 8px;font-size:12px;text-align:right;" placeholder="رقم هاتف المستودع للطباعة...">
+              <button class="btn btn-teal" style="padding:5px 9px;font-size:11.5px;" onclick="saveWhPhone()">حفظ</button>
             </div>
             <div style="display:flex;gap:5px;margin-bottom:4px;" data-perm="manage_settings">
               <input type="file" id="logoFileInput" accept="image/*" style="display:none;" onchange="handleLogoUpload(this)">
@@ -1063,6 +1067,23 @@ let selectedPharmId = null;
 let modalOnlyUnasg = false;
 let editingRepName = "";
 let savedLogo = localStorage.getItem("ISC_ADMIN_LOGO") || "";
+let savedWhPhone = localStorage.getItem("ISC_ADMIN_WH_PHONE") || "";
+function saveWhPhone() {
+  savedWhPhone = (document.getElementById("editWhPhone")?.value || "").trim();
+  try { localStorage.setItem("ISC_ADMIN_WH_PHONE", savedWhPhone); } catch(e) {}
+  showToast("تم حفظ رقم هاتف المستودع للطباعة");
+}
+function getWhPhoneLineHtml(isCashier = false) {
+  if (!savedWhPhone) return "";
+  return isCashier
+    ? `<div style="font-size:10.5px;font-weight:700;color:#1e293b;margin-top:2px;">هاتف: <span style="direction:ltr;display:inline-block;">${escHtml(savedWhPhone)}</span></div>`
+    : `<div style="font-size:12px;font-weight:700;color:#334155;margin-top:2px;">هاتف المستودع: <span style="direction:ltr;display:inline-block;">${escHtml(savedWhPhone)}</span></div>`;
+}
+function getSubtleIscFooterHtml(isCashier = false) {
+  return isCashier
+    ? `<div style="text-align:center;margin-top:6px;font-size:8px;color:#94a3b8;letter-spacing:0.2px;">شركة ISC للحلول البرمجية</div>`
+    : `<div style="margin-top:12px;text-align:center;font-size:9px;color:#cbd5e1;letter-spacing:0.3px;">شركة ISC للحلول البرمجية</div>`;
+}
 let autoSyncTimer = null;
 
 let periodInitialized = false;
@@ -1555,6 +1576,7 @@ function renderAll() {
   const wh = db.settings.warehouse_name || "المستودع الفعال";
   document.getElementById("whTitleLbl").textContent = wh;
   document.getElementById("editWhName").value = wh;
+  const phEl = document.getElementById("editWhPhone"); if (phEl) phEl.value = savedWhPhone;
   const cloudM = normalizeMonthKey(db.settings.active_month) || `${new Date().getFullYear()}-${pad2(new Date().getMonth() + 1)}`;
   document.getElementById("cloudActiveMonthLbl").textContent = cloudM;
   if (!periodInitialized) {
@@ -2650,6 +2672,7 @@ function buildSingleInvoiceCopyHtml(o, format, copyLabel) {
       <div style="text-align:center;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:6px;">
         ${logoHtml}
         <div style="font-size:15px;font-weight:900;margin-top:3px;">${escHtml(wh)}</div>
+        ${getWhPhoneLineHtml(true)}
         <div style="font-size:11px;font-weight:800;background:#000;color:#fff;display:inline-block;padding:1px 10px;border-radius:99px;margin-top:3px;">${copyLabel}</div>
       </div>
       <div style="display:flex;justify-content:space-between;font-weight:800;margin-bottom:3px;"><span>طلبية رقم: #${fmtInt(o.order_id)}</span><span style="direction:ltr;">${escHtml(o.created_at || '')}</span></div>
@@ -2669,7 +2692,8 @@ function buildSingleInvoiceCopyHtml(o, format, copyLabel) {
         <span>الإجمالي المطلوب:</span><span>${fmtInt(grandTotal)}</span>
       </div>
       ${o.notes ? `<div style="margin-top:5px;font-size:10.5px;"><b>ملاحظات:</b> ${escHtml(o.notes)}</div>` : ''}
-      <div style="text-align:center;margin-top:8px;font-size:9.5px;color:#334155;">شركة ISC التجارية — تاريخ الطباعة: <span style="direction:ltr;">${getOfficialDateTimeStr()}</span></div>
+      <div style="text-align:center;margin-top:6px;font-size:9px;color:#475569;">تاريخ الطباعة: <span style="direction:ltr;">${getOfficialDateTimeStr()}</span></div>
+      ${getSubtleIscFooterHtml(true)}
     </div>`;
   } else {
     // تصميم فاتورة A5 فني ومميز
@@ -2692,6 +2716,7 @@ function buildSingleInvoiceCopyHtml(o, format, copyLabel) {
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:10px;">
         <div>
           <div style="font-size:20px;font-weight:900;color:#0f172a;">${escHtml(wh)}</div>
+          ${getWhPhoneLineHtml(false)}
           <div style="font-size:12px;color:#0284c7;font-weight:800;margin-top:2px;">فاتورة طلبية رقم: #${fmtInt(o.order_id)} — <span style="background:#0f172a;color:#fff;padding:2px 9px;border-radius:99px;font-size:11px;">${copyLabel}</span></div>
         </div>
         <div>${logoHtml}</div>
@@ -2729,9 +2754,10 @@ function buildSingleInvoiceCopyHtml(o, format, copyLabel) {
         <div>توقيع وختم الصيدلية: ....................</div>
         <div>توقيع المستودع / المندوب: ....................</div>
       </div>
-      <div style="margin-top:14px;text-align:center;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:5px;">
-        شركة ISC التجارية — تاريخ وتوقيت الطباعة: <span style="direction:ltr;display:inline-block;">${getOfficialDateTimeStr()}</span>
+      <div style="margin-top:12px;text-align:center;font-size:9.5px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:5px;">
+        تاريخ وتوقيت الطباعة: <span style="direction:ltr;display:inline-block;">${getOfficialDateTimeStr()}</span>
       </div>
+      ${getSubtleIscFooterHtml(false)}
     </div>`;
   }
 }
@@ -2933,6 +2959,7 @@ function printAccountStatement(size) {
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:10px;">
       <div>
         <div style="font-size:20px;font-weight:900;color:#0f172a;">${escHtml(wh)} — كشف حساب (${mode})</div>
+        ${getWhPhoneLineHtml(false)}
         <div style="font-size:12.5px;color:#334155;font-weight:700;">المندوب: ${escHtml(rep)} | الصيدلية: ${escHtml(ph)} | تاريخ الطباعة: <span style="direction:ltr;display:inline-block;">${getOfficialDateTimeStr()}</span></div>
       </div>
       <div>${logoHtml}</div>
@@ -2942,7 +2969,7 @@ function printAccountStatement(size) {
       <thead><tr style="background:#0f172a;color:#fff;"><th style="padding:6px;">التاريخ</th><th style="padding:6px;">البيان</th><th style="padding:6px;">المندوب</th><th style="padding:6px;">الصيدلية</th><th style="padding:6px;">مدين</th><th style="padding:6px;">دائن</th><th style="padding:6px;">الرصيد</th></tr></thead>
       <tbody>${document.getElementById("stTbody").innerHTML.replace(/<td style="text-align:center;"><button.*?<\/td>/g, "")}</tbody>
     </table>
-    <div style="margin-top:14px;text-align:center;font-size:10.5px;color:#64748b;">شركة ISC التجارية — كشف حساب رسمي</div>
+    ${getSubtleIscFooterHtml(false)}
   </div>`;
   area.style.display = "block"; window.print(); area.style.display = "none";
 }
@@ -3729,6 +3756,7 @@ function buildStampingSectionHtml(repName, regLabel, list) {
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:10px;">
       <div>
         <div style="font-size:21px;font-weight:900;color:#0f172a;">${escHtml(wh)} — كشف زبائن المندوب للتختيم</div>
+        ${getWhPhoneLineHtml(false)}
         <div style="font-size:12.5px;color:#334155;font-weight:700;margin-top:3px;">
           المندوب: <span style="color:#0284c7;">${escHtml(repName)}</span> | المنطقة: ${escHtml(regLabel)} | العدد: ${fmtInt(list.length)} | الفترة: ${escHtml(getViewPeriodFilter().label)}
         </div>
@@ -3752,7 +3780,7 @@ function buildStampingSectionHtml(repName, regLabel, list) {
       </thead>
       <tbody>${rows}</tbody>
     </table>
-    <div style="margin-top:10px;text-align:center;font-size:10.5px;color:#64748b;">شركة ISC التجارية — كشف التختيم المعتمد للزيارات اليومية</div>`;
+    ${getSubtleIscFooterHtml(false)}`;
 }
 
 function exportStampingPdf(allRepsMode) {
@@ -3812,6 +3840,7 @@ function exportTablePdf() {
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:10px;">
       <div>
         <div style="font-size:20px;font-weight:900;color:#0f172a;">${escHtml(wh)} — تقرير الجدول الكامل للزيارات</div>
+        ${getWhPhoneLineHtml(false)}
         <div style="font-size:12.5px;color:#334155;font-weight:700;">المندوب: ${escHtml(activeRepFilter)} | المنطقة: ${escHtml(reg)} | الفترة: ${escHtml(getViewPeriodFilter().label)} | تاريخ الإصدار: <span style="direction:ltr;display:inline-block;">${getOfficialDateTimeStr()}</span></div>
       </div>
       <div>${logoHtml}</div>
@@ -3823,7 +3852,8 @@ function exportTablePdf() {
         </tr>
       </thead>
       <tbody>${rows}</tbody>
-    </table>`;
+    </table>
+    ${getSubtleIscFooterHtml(false)}`;
   openPdfPrintWindow(htmlBody, `تقرير_الزيارات_${activeRepFilter}_${getViewPeriodFilter().key}`, "landscape");
 }
 
@@ -3831,13 +3861,13 @@ function printA4Visits() { exportStampingPdf(false); }
 
 function printMgmtReport() {
   const wh = db.settings.warehouse_name || "المستودع الفعال", notes = document.getElementById("mgmtNotes").value.trim() || "لا توجد ملاحظات إضافية.", logoHtml = savedLogo ? `<img src="${savedLogo}" style="max-height:65px;max-width:160px;object-fit:contain;">` : "";
-  const htmlBody = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:12px;"><div><div style="font-size:22px;font-weight:800;color:#0f172a;">${escHtml(wh)} — تقرير الإدارة الشهري</div><div style="font-size:13px;color:#334155;font-weight:700;">أداء المندوبين المفعلين فقط | الفترة: ${escHtml(getViewPeriodFilter().label)} | تاريخ وتوقيت الطباعة: <span style="direction:ltr;display:inline-block;">${getOfficialDateTimeStr()}</span></div></div><div>${logoHtml}</div></div><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#0f172a;color:#fff;"><th style="padding:7px;">#</th><th style="padding:7px;">المندوب المفعل</th><th style="padding:7px;">المناطق</th><th style="padding:7px;">الكلي</th><th style="padding:7px;">الزيارات</th><th style="padding:7px;">المفعل</th><th style="padding:7px;">النسبة %</th><th style="padding:7px;">A+</th><th style="padding:7px;">A</th><th style="padding:7px;">B</th><th style="padding:7px;">C</th></tr></thead><tbody>${document.getElementById("mgmtTbody").innerHTML}</tbody></table><div style="margin-top:14px;padding:10px;border:1px solid #cbd5e1;background:#fefce8;border-radius:8px;"><b>ملاحظات وتوصيات مقدمة للإدارة:</b><div style="margin-top:6px;white-space:pre-wrap;">${escHtml(notes)}</div></div><div style="margin-top:12px;text-align:center;font-size:11px;color:#64748b;">شركة ISC التجارية — تقرير الإدارة الشهري</div>`;
+  const htmlBody = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:12px;"><div><div style="font-size:22px;font-weight:800;color:#0f172a;">${escHtml(wh)} — تقرير الإدارة الشهري</div>${getWhPhoneLineHtml(false)}<div style="font-size:13px;color:#334155;font-weight:700;">أداء المندوبين المفعلين فقط | الفترة: ${escHtml(getViewPeriodFilter().label)} | تاريخ وتوقيت الطباعة: <span style="direction:ltr;display:inline-block;">${getOfficialDateTimeStr()}</span></div></div><div>${logoHtml}</div></div><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#0f172a;color:#fff;"><th style="padding:7px;">#</th><th style="padding:7px;">المندوب المفعل</th><th style="padding:7px;">المناطق</th><th style="padding:7px;">الكلي</th><th style="padding:7px;">الزيارات</th><th style="padding:7px;">المفعل</th><th style="padding:7px;">النسبة %</th><th style="padding:7px;">A+</th><th style="padding:7px;">A</th><th style="padding:7px;">B</th><th style="padding:7px;">C</th></tr></thead><tbody>${document.getElementById("mgmtTbody").innerHTML}</tbody></table><div style="margin-top:14px;padding:10px;border:1px solid #cbd5e1;background:#fefce8;border-radius:8px;"><b>ملاحظات وتوصيات مقدمة للإدارة:</b><div style="margin-top:6px;white-space:pre-wrap;">${escHtml(notes)}</div></div>${getSubtleIscFooterHtml(false)}`;
   openPdfPrintWindow(htmlBody, `تقرير_الادارة_${getViewPeriodFilter().key}`, "portrait");
 }
 
 function printRepChartReport() {
   const wh = db.settings.warehouse_name || "المستودع الفعال", logoHtml = savedLogo ? `<img src="${savedLogo}" style="max-height:60px;max-width:150px;object-fit:contain;">` : "";
-  const htmlBody = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:14px;"><div><div style="font-size:22px;font-weight:800;color:#0f172a;">${escHtml(wh)}</div><div style="font-size:14px;font-weight:700;color:#334155;">${escHtml(document.getElementById("rcTitle").textContent)}</div><div style="font-size:12px;color:#64748b;margin-top:3px;">تاريخ وتوقيت الطباعة: <span style="direction:ltr;display:inline-block;">${getOfficialDateTimeStr()}</span></div></div><div>${logoHtml}</div></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px;">${document.getElementById("rcStatsGrid").innerHTML}</div><div style="display:flex;justify-content:space-around;align-items:center;margin-top:20px;"><div style="text-align:center;"><b>نسبة التفعيل</b><br><img src="${document.getElementById("chartDonut").toDataURL("image/png")}" style="margin-top:8px;"></div><div style="text-align:center;"><b>توزيع التصنيفات</b><br><img src="${document.getElementById("chartBars").toDataURL("image/png")}" style="margin-top:8px;"></div></div><div style="text-align:center;margin-top:18px;"><b>المخطط المقارن حسب الأشهر</b><br><img src="${document.getElementById("chartMonthly").toDataURL("image/png")}" style="max-width:100%;margin-top:8px;"></div><div style="margin-top:24px;text-align:center;font-size:11px;color:#64748b;">شركة ISC التجارية — تقرير الأداء البياني للمندوب</div>`;
+  const htmlBody = `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f172a;padding-bottom:8px;margin-bottom:14px;"><div><div style="font-size:22px;font-weight:800;color:#0f172a;">${escHtml(wh)}</div>${getWhPhoneLineHtml(false)}<div style="font-size:14px;font-weight:700;color:#334155;">${escHtml(document.getElementById("rcTitle").textContent)}</div><div style="font-size:12px;color:#64748b;margin-top:3px;">تاريخ وتوقيت الطباعة: <span style="direction:ltr;display:inline-block;">${getOfficialDateTimeStr()}</span></div></div><div>${logoHtml}</div></div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px;">${document.getElementById("rcStatsGrid").innerHTML}</div><div style="display:flex;justify-content:space-around;align-items:center;margin-top:20px;"><div style="text-align:center;"><b>نسبة التفعيل</b><br><img src="${document.getElementById("chartDonut").toDataURL("image/png")}" style="margin-top:8px;"></div><div style="text-align:center;"><b>توزيع التصنيفات</b><br><img src="${document.getElementById("chartBars").toDataURL("image/png")}" style="margin-top:8px;"></div></div><div style="text-align:center;margin-top:18px;"><b>المخطط المقارن حسب الأشهر</b><br><img src="${document.getElementById("chartMonthly").toDataURL("image/png")}" style="max-width:100%;margin-top:8px;"></div>${getSubtleIscFooterHtml(false)}`;
   openPdfPrintWindow(htmlBody, `مخطط_الاداء_${activeRepFilter}_${getViewPeriodFilter().key}`, "portrait");
 }
 
